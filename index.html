@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Alice Harikalar Diyarında - Saha Analiz</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap"
+    rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    /* --- RESET & BASE --- */
+    :root {
+      --primary: #6366f1;
+      /* Indigo */
+      --secondary: #ec4899;
+      /* Pink/Purple for Alice vibe */
+      --accent: #f59e0b;
+      /* Amber */
+      --bg-dark: #0f172a;
+      --bg-glass: rgba(15, 23, 42, 0.85);
+      --border-glass: rgba(255, 255, 255, 0.1);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* --- MAP LAYER --- */
+    #map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* --- FLOATING HEADER --- */
+    .header {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      right: 1rem;
+      height: 70px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-glass);
+      border-radius: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 1.5rem;
+      z-index: 100;
+      box-shadow: var(--shadow-lg);
+      transition: all 0.3s ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    }
+
+    .brand-text h1 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      line-height: 1.1;
+      background: linear-gradient(to right, #fff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-text span {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* --- CONTROLS --- */
+    .controls-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .day-selector {
+      display: flex;
+      background: rgba(30, 41, 59, 0.6);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-glass);
+    }
+
+    .day-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 0.5rem 0.8rem;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .day-btn.active {
+      background: var(--bg-dark);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .day-btn:hover:not(.active) {
+      color: #fff;
+    }
+
+    /* --- SIDEBAR (DESKTOP) --- */
+    .sidebar {
+      position: absolute;
+      top: calc(1rem + 80px);
+      left: 1rem;
+      bottom: 1rem;
+      width: 380px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-glass);
+      border-radius: 20px;
+      padding: 1.5rem;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      transform: translateX(0);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Search */
+    .search-box {
+      position: relative;
+      margin-bottom: 1rem;
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.5);
+      border: 1px solid var(--border-glass);
+      padding: 1rem 1rem 1rem 3rem;
+      border-radius: 12px;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      background: rgba(30, 41, 59, 0.8);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    /* Filter */
+    .filter-section {
+      background: rgba(30, 41, 59, 0.3);
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+      border: 1px solid var(--border-glass);
+    }
+
+    .filter-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--primary);
+      height: 4px;
+      background: #334155;
+      border-radius: 2px;
+      outline: none;
+    }
+
+    /* List */
+    .list-container {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 0.5rem;
+    }
+
+    .list-container::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .list-container::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 4px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      background: rgba(99, 102, 241, 0.1);
+    }
+
+    .card.active {
+      border-color: var(--secondary);
+      background: rgba(236, 72, 153, 0.1);
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--primary);
+      opacity: 0;
+      transition: 0.2s;
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #f1f5f9;
+    }
+
+    .card-score {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 1.1rem;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-details {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .icon-text {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    /* Detail Panel */
+    .detail-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      top: 0;
+      background: rgba(15, 23, 42, 0.98);
+      z-index: 10;
+      padding: 1.5rem;
+      transform: translateY(100%);
+      transition: transform 0.3s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .detail-overlay.open {
+      transform: translateY(0);
+    }
+
+    .detail-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* --- TIME SLIDER (BOTTOM) --- */
+    .time-control {
+      position: absolute;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(500px, 90%);
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-glass);
+      border-radius: 50px;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      z-index: 95;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .time-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: var(--secondary);
+      min-width: 60px;
+    }
+
+    /* --- MOBILE RESPONSIVE --- */
+    @media (max-width: 768px) {
+      .header {
+        padding: 0 1rem;
+        border-radius: 0 0 20px 20px;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: auto;
+        padding-bottom: 1rem;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .brand {
+        align-self: flex-start;
+        margin-top: 0.5rem;
+      }
+
+      .controls-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        padding-bottom: 5px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .day-selector {
+        width: max-content;
+      }
+
+      /* Allow scrolling */
+
+      .sidebar {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 85vh;
+        /* Initial peek height could be lower implementation but let's go full sheet logic */
+        border-radius: 20px 20px 0 0;
+        transform: translateY(calc(100% - 70px));
+        /* Peek mode */
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .sidebar.expanded {
+        transform: translateY(0);
+      }
+
+      /* Mobile Handle */
+      .sheet-handle {
+        width: 40px;
+        height: 5px;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 10px;
+        margin: 0 auto 1.5rem auto;
+        cursor: pointer;
+      }
+
+      .time-control {
+        bottom: 90px;
+        width: 90%;
+        padding: 0.8rem 1.5rem;
+        border-radius: 20px;
+      }
+
+      .detail-overlay {
+        position: fixed;
+        height: 80vh;
+        border-radius: 20px 20px 0 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="map"></div>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-logo"><i data-lucide="key" color="white" size="24"></i></div>
+      <div class="brand-text">
+        <h1>ALICE HARİKALAR DİYARINDA</h1>
+        <span>Anahtar Parti Çankaya</span>
+      </div>
+    </div>
+    <div class="controls-wrapper">
+      <div class="day-selector">
+        <button class="day-btn active" onclick="setDay(1)">Pzt</button>
+        <button class="day-btn" onclick="setDay(2)">Sal</button>
+        <button class="day-btn" onclick="setDay(3)">Çar</button>
+        <button class="day-btn" onclick="setDay(4)">Per</button>
+        <button class="day-btn" onclick="setDay(5)">Cum</button>
+        <button class="day-btn" onclick="setDay(6)">Cmt</button>
+        <button class="day-btn" onclick="setDay(0)">Paz</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Time Slider -->
+  <div class="time-control">
+    <div class="time-val" id="timeDisplay">14:00</div>
+    <input type="range" class="time-slider" min="0" max="23" value="14" id="timeSlider">
+  </div>
+
+  <!-- Sidebar / Bottom Sheet -->
+  <div class="sidebar" id="sidebar">
+    <div class="sheet-handle" onclick="toggleSidebar()"></div>
+
+    <div class="search-box">
+      <i data-lucide="search" class="search-icon" size="18"></i>
+      <input type="text" id="searchInput" class="search-input" placeholder="Sokak, cadde veya bölge ara..."
+        oninput="filterStreets()">
+    </div>
+
+    <div class="filter-section">
+      <div class="filter-header">
+        <span>Filtreleme (Min Puan)</span>
+        <span id="minScoreVal" style="color:var(--primary); font-weight:700;">0</span>
+      </div>
+      <input type="range" id="minScore" min="0" max="100" value="0"
+        oninput="document.getElementById('minScoreVal').innerText = this.value; filterStreets()">
+    </div>
+
+    <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem; align-items:center;">
+      <h3 style="font-size:0.9rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted);">Analiz
+        Sonuçları</h3>
+      <span id="totalCount"
+        style="font-size:0.8rem; background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:4px;">0</span>
+    </div>
+
+    <div class="list-container" id="streetList">
+      <!-- Cards will be injected here -->
+    </div>
+
+    <!-- Detail Overlay Inner -->
+    <div class="detail-overlay" id="detailPanel">
+      <div class="detail-close" onclick="closeDetail()"><i data-lucide="x"></i></div>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script>
+    lucide.createIcons();
+
+    // --- STATE ---
+    let map;
+    let geoJsonLayer;
+    let selectedDay = 1;
+    let selectedHour = 14;
+    let mergedData = [];
+    let selectedStreetName = null;
+
+    // --- INIT MAP ---
+    map = L.map('map', { zoomControl: false }).setView([39.9199, 32.8543], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap, © CARTO'
+    }).addTo(map);
+    L.control.zoom({ position: 'topright' }).addTo(map);
+
+    // --- DATA LOGIC (PRESERVED) ---
+    function processAndMergeData(features) {
+      const grouped = {};
+      features.forEach(f => {
+        let name = f.properties.name;
+        if (Array.isArray(name)) name = name[0];
+        if (!name) return;
+
+        if (!grouped[name]) {
+          grouped[name] = {
+            name: name,
+            segments: [],
+            properties: { ...f.properties, name: name },
+            stats: {
+              poi_count: 0, length_m: 0, base_score: 0,
+              poi_cafe: 0, poi_restaurant: 0, poi_park: 0, poi_marketplace: 0, poi_bar: 0
+            }
+          };
+        }
+        grouped[name].segments.push(f);
+        // Aggregation
+        const s = grouped[name].stats;
+        const p = f.properties;
+        s.poi_count += (p.poi_count || 0);
+        s.length_m += (p.length_m || 0);
+        s.base_score = Math.max(s.base_score, (p.base_score || 0));
+        s.poi_cafe += (p.poi_cafe || 0);
+        s.poi_restaurant += (p.poi_restaurant || 0);
+        s.poi_park += (p.poi_park || 0);
+        s.poi_marketplace += (p.poi_marketplace || 0);
+        s.poi_bar += (p.poi_bar || 0);
+      });
+
+      return Object.values(grouped).map(item => {
+        Object.assign(item.properties, item.stats);
+        return item;
+      });
+    }
+
+    function calculateProjection(props, day, hour) {
+      let base = props.norm_score_evening || props.base_score || 0;
+      const cafe = props.poi_cafe || 0;
+      const restaurant = props.poi_restaurant || 0;
+      const bar = props.poi_bar || 0;
+      const park = props.poi_park || 0;
+      const pazar = props.poi_marketplace || 0;
+
+      const isEvening = (hour >= 18 && hour < 24);
+      const isDaytime = (hour >= 9 && hour < 18);
+      const isMorning = (hour >= 7 && hour < 12);
+
+      let multiplier = 1.0;
+      if (day === 1 && isEvening && (cafe + restaurant + bar > 0)) multiplier *= 0.6;
+      if (day === 5 && isEvening && (cafe + restaurant + bar > 0)) multiplier *= 1.5;
+      if (day === 6) { if (pazar > 0 && isMorning) multiplier *= 2.0; if (isEvening && (cafe + restaurant > 0)) multiplier *= 1.3; }
+      if (day === 0 && park > 0 && isDaytime) multiplier *= 1.8;
+      if (hour >= 23 || hour < 6) multiplier *= 0.2;
+
+      return Math.min(base * multiplier, 100);
+    }
+
+    // --- UI FUNCTIONS ---
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('expanded');
+    }
+
+    function setDay(day) {
+      selectedDay = day;
+      document.querySelectorAll('.day-btn').forEach((btn, idx) => {
+        btn.classList.remove('active');
+        let d = idx + 1; if (idx === 6) d = 0;
+        if (d === day) btn.classList.add('active');
+      });
+      updateDashboard();
+    }
+
+    document.getElementById('timeSlider').addEventListener('input', (e) => {
+      selectedHour = parseInt(e.target.value);
+      document.getElementById('timeDisplay').textContent = `${String(selectedHour).padStart(2, '0')}:00`;
+      updateDashboard();
+    });
+
+    function filterStreets() { updateDashboard(); }
+
+    function updateDashboard() {
+      const minScore = parseInt(document.getElementById('minScore').value);
+      const search = document.getElementById('searchInput').value.toLowerCase();
+
+      mergedData.forEach(i => {
+        i.currentScore = calculateProjection(i.properties, selectedDay, selectedHour);
+      });
+
+      const filtered = mergedData.filter(i =>
+        i.currentScore >= minScore && i.name.toLowerCase().includes(search)
+      ).sort((a, b) => b.currentScore - a.currentScore);
+
+      document.getElementById('totalCount').textContent = filtered.length;
+
+      // Render List
+      const listContainer = document.getElementById('streetList');
+      // Limit list to 50 items for performance unless searching
+      const renderLimit = search.length > 0 ? 100 : 20;
+
+      listContainer.innerHTML = filtered.slice(0, renderLimit).map((item, idx) => `
+        <div class="card ${selectedStreetName === item.name ? 'active' : ''}" onclick="selectStreet('${item.name.replace(/'/g, "\\'")}')">
+          <div class="card-top">
+            <div class="card-title">${idx + 1}. ${item.name}</div>
+            <div class="card-score">${Math.round(item.currentScore)}</div>
+          </div>
+          <div class="card-details">
+            <div class="icon-text"><i data-lucide="map-pin" size="12"></i> ${item.properties.poi_count}</div>
+            <div class="icon-text"><i data-lucide="ruler" size="12"></i> ${Math.round(item.properties.length_m)}m</div>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+
+      // Update Map
+      if (geoJsonLayer) map.removeLayer(geoJsonLayer);
+
+      const features = [];
+      filtered.forEach(item => {
+        item.segments.forEach(seg => {
+          seg.properties._simScore = item.currentScore;
+          features.push(seg);
+        });
+      });
+
+      geoJsonLayer = L.geoJSON({ type: "FeatureCollection", features: features }, {
+        style: (f) => {
+          const s = f.properties._simScore;
+          // Focus Mode
+          if (selectedStreetName) {
+            let fName = f.properties.name;
+            if (Array.isArray(fName)) fName = fName[0];
+            if (fName === selectedStreetName) {
+              return { color: '#ec4899', weight: 6, opacity: 1 }; // Alice Pink/Purple
+            } else {
+              return { color: '#334155', weight: 1, opacity: 0.05 };
+            }
+          }
+          // Normal Mode
+          let c = '#334155', w = 1, o = 0.4;
+          if (s > 75) { c = '#ec4899'; w = 4; o = 1; } // Top tier
+          else if (s > 50) { c = '#8b5cf6'; w = 3; o = 0.9; }
+          else if (s > 25) { c = '#6366f1'; w = 2; o = 0.7; }
+          return { color: c, weight: w, opacity: o };
+        },
+        onEachFeature: (f, l) => {
+          l.on('click', L.DomEvent.stopPropagation);
+          l.on('click', () => {
+            let name = f.properties.name;
+            if (Array.isArray(name)) name = name[0];
+            selectStreet(name);
+          });
+        }
+      }).addTo(map);
+
+      map.off('click');
+      map.on('click', clearSelection);
+    }
+
+    function selectStreet(name) {
+      if (selectedStreetName !== name) {
+        selectedStreetName = name;
+        updateDashboard();
+      }
+
+      const item = mergedData.find(i => i.name === name);
+      if (!item) return;
+
+      // Expand sidebar on mobile to show details
+      if (window.innerWidth <= 768) {
+        // Implement mobile detail view logic
+        // For now, simpler zoom
+      }
+
+      const bounds = L.latLngBounds();
+      item.segments.forEach(s => bounds.extend(L.geoJSON(s).getBounds()));
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 17 });
+
+      showDetailPanel(item);
+    }
+
+    function clearSelection() {
+      if (selectedStreetName) {
+        selectedStreetName = null;
+        updateDashboard();
+        closeDetail();
+      }
+    }
+
+    function showDetailPanel(item) {
+      const p = item.properties;
+      const score = Math.round(item.currentScore);
+      const content = `
+        <h2 style="font-size:1.5rem; margin-bottom:0.5rem; color:#fff;">${item.name}</h2>
+        <div style="font-family:'JetBrains Mono'; font-size:2.5rem; font-weight:700; color:var(--secondary); margin-bottom:1rem;">
+          ${score}<span style="font-size:1rem; color:var(--text-muted);">/100</span>
+        </div>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem; margin-bottom:1rem;">
+           <div class="card" style="margin:0; text-align:center;">
+             <div style="color:var(--text-muted); font-size:0.8rem;">Kafe & Restoran</div>
+             <div style="font-size:1.2rem; font-weight:700;">${(p.poi_cafe || 0) + (p.poi_restaurant || 0)}</div>
+           </div>
+           <div class="card" style="margin:0; text-align:center;">
+             <div style="color:var(--text-muted); font-size:0.8rem;">Kalabalık Saat</div>
+             <div style="font-size:1.2rem; font-weight:700;">18:00+</div>
+           </div>
+        </div>
+        
+        <h3 style="font-size:0.9rem; color:var(--text-muted); margin-bottom:0.5rem;">Detaylı Breakdown</h3>
+        <div style="color:#e2e8f0; font-size:0.9rem; display:flex; flex-direction:column; gap:0.5rem;">
+           ${p.poi_cafe ? `<div>☕ Kafe: <b>${p.poi_cafe}</b></div>` : ''}
+           ${p.poi_restaurant ? `<div>🍽️ Restoran: <b>${p.poi_restaurant}</b></div>` : ''}
+           ${p.poi_bar ? `<div>🍺 Bar/Gece: <b>${p.poi_bar}</b></div>` : ''}
+           ${p.poi_park ? `<div>🌳 Park: <b>${p.poi_park}</b></div>` : ''}
+           ${p.poi_marketplace ? `<div>🛍️ Pazar: <b>${p.poi_marketplace}</b></div>` : ''}
+           <div style="margin-top:0.5rem; padding-top:0.5rem; border-top:1px solid rgba(255,255,255,0.1);">
+             📏 Uzunluk: <b>${Math.round(p.length_m)}m</b>
+           </div>
+        </div>
+      `;
+      document.getElementById('detailContent').innerHTML = content;
+      document.getElementById('detailPanel').classList.add('open');
+    }
+
+    function closeDetail() {
+      document.getElementById('detailPanel').classList.remove('open');
+    }
+
+    // Load Data
+    setTimeout(() => {
+      if (typeof cankayaData !== 'undefined') {
+        mergedData = processAndMergeData(cankayaData.features);
+        updateDashboard();
+      } else { alert("Data load failed!"); }
+    }, 500);
+
+  </script>
+</body>
+
+</html>

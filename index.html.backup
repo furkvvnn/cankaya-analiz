@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stant Analiz Pro - Akıllı Konum Analizi</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .header {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(99, 102, 241, 0.2);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 70px;
+      position: relative;
+      z-index: 1000;
+    }
+
+    .logo-section {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    }
+
+    .title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, #6366f1, #f59e0b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .day-btn {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 8px;
+      padding: 0.5rem 1rem;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-weight: 500;
+    }
+
+    .day-btn:hover {
+      border-color: #6366f1;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+    }
+
+    .day-btn.active {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-color: #6366f1;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 2rem;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stat-value {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #6366f1;
+    }
+
+    /* Main Layout */
+    .main-container {
+      display: flex;
+      height: calc(100vh - 70px);
+    }
+
+    /* Map */
+    .map-container {
+      flex: 1;
+      position: relative;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    .time-slider-container {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(12px);
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      z-index: 500;
+      width: 500px;
+    }
+
+    .slider-label {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 0.5rem;
+    }
+
+    .time-slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(100, 116, 139, 0.3);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .time-slider::-webkit-slider-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 450px;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(99, 102, 241, 0.2);
+      overflow-y: auto;
+      padding: 1.5rem;
+    }
+
+    .sidebar::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .sidebar::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.5);
+      border-radius: 3px;
+    }
+
+    /* Search */
+    .search-box {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: #e2e8f0;
+      width: 100%;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      transition: all 0.3s;
+    }
+
+    .search-box:focus {
+      outline: none;
+      border-color: #6366f1;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
+    }
+
+    .search-box::placeholder {
+      color: #64748b;
+    }
+
+    /* Filters */
+    .filter-panel {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .filter-row {
+      margin-bottom: 1rem;
+    }
+
+    .filter-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .filter-label {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .filter-value {
+      color: #6366f1;
+      font-weight: 600;
+    }
+
+    .filter-slider {
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(100, 116, 139, 0.3);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .filter-slider::-webkit-slider-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      cursor: pointer;
+    }
+
+    .filter-select {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 6px;
+      padding: 0.5rem;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #6366f1;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Street List */
+    .street-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+
+    .location-card {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 10px;
+      padding: 1rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .location-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background: linear-gradient(180deg, #6366f1, #8b5cf6);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .location-card:hover {
+      border-color: #6366f1;
+      transform: translateX(4px);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.3);
+    }
+
+    .location-card:hover::before {
+      opacity: 1;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .card-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #e2e8f0;
+    }
+
+    .card-score {
+      font-size: 1.2rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, #6366f1, #f59e0b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card-meta {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    /* Detail Panel */
+    .detail-panel {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 12px;
+      padding: 1.5rem;
+      opacity: 0.4;
+      transition: opacity 0.3s;
+    }
+
+    .detail-panel.active {
+      opacity: 1;
+    }
+
+    .detail-header {
+      margin-bottom: 1.5rem;
+    }
+
+    .detail-name {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 0.5rem;
+    }
+
+    .detail-score-bar {
+      height: 8px;
+      background: rgba(100, 116, 139, 0.3);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .detail-score-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #6366f1, #f59e0b);
+      border-radius: 4px;
+      transition: width 0.5s;
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+    }
+
+    .poi-breakdown {
+      margin-top: 1.5rem;
+    }
+
+    .poi-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid rgba(100, 116, 139, 0.2);
+    }
+
+    .poi-label {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .poi-value {
+      font-weight: 600;
+      color: #6366f1;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #64748b;
+      font-size: 0.9rem;
+      padding: 2rem 0;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <i data-lucide="map-pin" stroke-width="2.5" color="white" size="24"></i>
+      </div>
+      <h1 class="title">Stant Analiz Pro</h1>
+    </div>
+
+    <div class="controls">
+      <button class="day-btn active" data-day="1" onclick="setDay(1)">Pzt</button>
+      <button class="day-btn" data-day="2" onclick="setDay(2)">Sal</button>
+      <button class="day-btn" data-day="3" onclick="setDay(3)">Çar</button>
+      <button class="day-btn" data-day="4" onclick="setDay(4)">Per</button>
+      <button class="day-btn" data-day="5" onclick="setDay(5)">Cum</button>
+      <button class="day-btn" data-day="6" onclick="setDay(6)">Cmt</button>
+      <button class="day-btn" data-day="0" onclick="setDay(0)">Paz</button>
+      <div class="time-display" id="timeDisplay" style="margin-left: 1rem;">14:00</div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat">
+        <div class="stat-label">Toplam</div>
+        <div class="stat-value" id="totalStreets">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Ortalama</div>
+        <div class="stat-value" id="avgScore">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Aktif (>15)</div>
+        <div class="stat-value" id="activeCount">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="main-container">
+    <!-- Map -->
+    <div class="map-container">
+      <div id="map"></div>
+
+      <!-- Time Slider -->
+      <div class="time-slider-container">
+        <div class="slider-label">Saat Seçimi</div>
+        <input type="range" min="0" max="23" value="14" class="time-slider" id="timeSlider">
+      </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Search -->
+      <input type="text" class="search-box" id="searchBox" placeholder="🔍 Sokak ara (örn: Tunalı, Kızılay, Konur)..."
+        oninput="filterStreets()" />
+
+      <!-- Filters -->
+      <div class="filter-panel">
+        <div class="filter-row">
+          <div class="filter-label">
+            <span>Minimum Puan</span>
+            <span class="filter-value" id="minScoreValue">0</span>
+          </div>
+          <input type="range" min="0" max="100" value="0" class="filter-slider" id="minScoreSlider"
+            oninput="filterStreets()" />
+        </div>
+        <div class="filter-row">
+          <div class="filter-label">
+            <span>Sıralama</span>
+          </div>
+          <select class="filter-select" id="sortSelect" onchange="filterStreets()">
+            <option value="score_desc">Puan (Yüksek → Düşük)</option>
+            <option value="score_asc">Puan (Düşük → Yüksek)</option>
+            <option value="name_asc">İsim (A → Z)</option>
+            <option value="name_desc">İsim (Z → A)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Street List -->
+      <div class="section-title">
+        <i data-lucide="list"></i>
+        Sokaklar
+      </div>
+      <div class="street-list" id="streetList"></div>
+
+      <!-- Detail Section -->
+      <div class="section-title">
+        <i data-lucide="info"></i>
+        Detaylı Analiz
+      </div>
+      <div class="detail-panel" id="detailPanel">
+        <div class="empty-state">Haritadan bir nokta seçin</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Data -->
+  <script src="data.js"></script>
+
+  <!-- App Logic -->
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+
+    // Global State
+    let map, geoJsonLayer;
+    let selectedDay = 1; // Pazartesi
+    let selectedHour = 14;
+    let mergedStreets = [];
+
+    // Initialize Map
+    map = L.map('map').setView([39.9199, 32.8543], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      maxZoom: 19
+    }).addTo(map);
+
+    // Event Listeners
+    document.getElementById('timeSlider').addEventListener('input', (e) => {
+      selectedHour = parseInt(e.target.value);
+      document.getElementById('timeDisplay').textContent = `${String(selectedHour).padStart(2, '0')}:00`;
+      updateDashboard();
+    });
+
+    document.getElementById('minScoreSlider').addEventListener('input', (e) => {
+      document.getElementById('minScoreValue').textContent = e.target.value;
+    });
+
+    // Set Day
+    function setDay(day) {
+      selectedDay = day;
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        btn.classList.remove('active');
+        if (parseInt(btn.dataset.day) === day) {
+          btn.classList.add('active');
+        }
+      });
+      updateDashboard();
+    }
+
+    // Günlük Dinamikler
+    function getDayMultiplier(day, hour, poiCafe, poiRestaurant, poiPark, poiPazar) {
+      let mult = 1.0;
+
+      // Pazartesi: Mesai var, akşam cafeler/barlar boş
+      if (day === 1) {
+        if (hour >= 9 && hour < 18) mult = 1.2; // Mesai saatleri
+        if (hour >= 19 && hour < 23 && (poiCafe > 0 || poiRestaurant > 0)) mult = 0.7; // Akşam cafe/bar cezası
+      }
+
+      // Salı-Perşembe: Normal mesai
+      if (day >= 2 && day <= 4) {
+        if (hour >= 9 && hour < 18) mult = 1.1;
+        if (hour >= 18 && hour < 23 && (poiCafe > 0 || poiRestaurant > 0)) mult = 1.0;
+      }
+
+      // Cuma: Mesai bitiyor, akşam yoğun
+      if (day === 5) {
+        if (hour >= 9 && hour < 17) mult = 1.1;
+        if (hour >= 18 && hour < 24 && (poiCafe > 0 || poiRestaurant > 0)) mult = 1.4; // Cuma akşamı bonus!
+      }
+
+      // Cumartesi: Semt pazarları
+      if (day === 6) {
+        if (hour >= 8 && hour < 14 && poiPazar > 0) mult = 1.5; // Pazar saatleri
+        if (hour >= 14 && hour < 23 && (poiCafe > 0 || poiRestaurant > 0)) mult = 1.3;
+      }
+
+      // Pazar: Parklar bonus (hava güzelse - simüle ediyoruz)
+      if (day === 0) {
+        if (hour >= 10 && hour < 20 && poiPark > 0) mult = 1.4; // Park bonus
+        if (hour >= 12 && hour < 23 && (poiCafe > 0 || poiRestaurant > 0)) mult = 1.1;
+      }
+
+      return mult;
+    }
+
+    // Merge Duplicate Streets
+    function mergeStreets(features) {
+      const grouped = {};
+
+      features.forEach(f => {
+        const name = f.properties.name;
+        if (!grouped[name]) {
+          grouped[name] = {
+            name: name,
+            geometry: f.geometry,
+            norm_score_evening: [],
+            norm_score_morning: [],
+            norm_score_weekend: [],
+            poi_count: 0,
+            poi_total: 0,
+            length_m: 0,
+            base_score: 0,
+            highway_type: f.properties.highway_type,
+            lane_count: f.properties.lane_count,
+            speed_limit: f.properties.speed_limit,
+            pois: {}
+          };
+        }
+
+        grouped[name].norm_score_evening.push(f.properties.norm_score_evening || 0);
+        grouped[name].norm_score_morning.push(f.properties.norm_score_morning || 0);
+        grouped[name].norm_score_weekend.push(f.properties.norm_score_weekend || 0);
+        grouped[name].poi_count += (f.properties.poi_count || 0);
+        grouped[name].poi_total += (f.properties.poi_total || 0);
+        grouped[name].length_m += (f.properties.length_m || 0);
+        grouped[name].base_score += (f.properties.base_score || 0);
+
+        // POI kategorileri
+        Object.keys(f.properties).filter(k => k.startsWith('poi_')).forEach(k => {
+          if (!grouped[name].pois[k]) grouped[name].pois[k] = 0;
+          grouped[name].pois[k] += (f.properties[k] || 0);
+        });
+      });
+
+      // Ortalamaları al
+      return Object.values(grouped).map(g => {
+        const count = g.norm_score_evening.length;
+        return {
+          type: 'Feature',
+          geometry: g.geometry,
+          properties: {
+            name: g.name,
+            norm_score_evening: g.norm_score_evening.reduce((a, b) => a + b, 0) / count,
+            norm_score_morning: g.norm_score_morning.reduce((a, b) => a + b, 0) / count,
+            norm_score_weekend: g.norm_score_weekend.reduce((a, b) => a + b, 0) / count,
+            poi_count: g.poi_count,
+            poi_total: g.poi_total,
+            length_m: g.length_m,
+            base_score: g.base_score / count,
+            highway_type: g.highway_type,
+            lane_count: g.lane_count,
+            speed_limit: g.speed_limit,
+            ...g.pois
+          }
+        };
+      });
+    }
+
+    // Calculate Score with Day Dynamics
+    function calculateScore(props, day, hour) {
+      let base = props.norm_score_evening || 0;
+
+      // Günlük dinamikler
+      const poiCafe = props.poi_cafe || 0;
+      const poiRestaurant = props.poi_restaurant || 0;
+      const poiPark = props.poi_park || 0;
+      const poiPazar = props.poi_marketplace || 0;
+
+      const dayMult = getDayMultiplier(day, hour, poiCafe, poiRestaurant, poiPark, poiPazar);
+
+      // Saat bazlı çarpan
+      let timeMult = 1.0;
+      if (hour >= 22 || hour < 7) timeMult = 0.2;
+      else if (hour >= 7 && hour < 9) timeMult = 1.2;
+      else if (hour >= 12 && hour < 14) timeMult = 1.3;
+      else if (hour >= 17 && hour < 20) timeMult = 1.3;
+
+      return Math.min(base * dayMult * timeMult, 100);
+    }
+
+    // Update Dashboard
+    function updateDashboard() {
+      // İlk yükleme: Merge yap
+      if (mergedStreets.length === 0) {
+        mergedStreets = mergeStreets(cankayaData.features);
+        console.log(`Merged: ${cankayaData.features.length} → ${mergedStreets.length} streets`);
+      }
+
+      const processed = mergedStreets.map(f => {
+        const score = calculateScore(f.properties, selectedDay, selectedHour);
+        f.properties._simScore = score;
+        return f;
+      });
+
+      // Stats
+      const totalScore = processed.reduce((sum, f) => sum + f.properties._simScore, 0);
+      const activeCount = processed.filter(f => f.properties._simScore > 15).length;
+
+      document.getElementById('totalStreets').textContent = processed.length;
+      document.getElementById('avgScore').textContent = Math.round(totalScore / processed.length);
+      document.getElementById('activeCount').textContent = activeCount;
+
+      // Listeyi güncelle
+      filterStreets();
+
+      // Map
+      if (geoJsonLayer) map.removeLayer(geoJsonLayer);
+
+      geoJsonLayer = L.geoJSON({ type: "FeatureCollection", features: processed }, {
+        style: (f) => {
+          const s = f.properties._simScore;
+          let color = '#1e293b';
+          let weight = 1;
+          let opacity = 0.3;
+
+          if (s > 70) { color = '#ef4444'; weight = 5; opacity = 1.0; }
+          else if (s > 50) { color = '#f97316'; weight = 4; opacity = 0.85; }
+          else if (s > 30) { color = '#eab308'; weight = 3; opacity = 0.7; }
+          else if (s > 15) { color = '#3b82f6'; weight = 2; opacity = 0.5; }
+
+          return { color, weight, opacity };
+        },
+        onEachFeature: (feature, layer) => {
+          layer.on('click', () => {
+            showDetail(feature.properties);
+            // Haritada zoom
+            if (feature.geometry.type === 'LineString') {
+              const bounds = L.geoJSON(feature).getBounds();
+              map.fitBounds(bounds, { padding: [50, 50] });
+            }
+          });
+          layer.on('mouseover', () => layer.setStyle({ weight: 6, opacity: 1 }));
+          layer.on('mouseout', () => geoJsonLayer.resetStyle(layer));
+        }
+      }).addTo(map);
+    }
+
+    // Filter Streets
+    function filterStreets() {
+      const searchTerm = document.getElementById('searchBox').value.toLowerCase();
+      const minScore = parseInt(document.getElementById('minScoreSlider').value);
+      const sortBy = document.getElementById('sortSelect').value;
+
+      let filtered = mergedStreets
+        .map(f => {
+          f.properties._simScore = calculateScore(f.properties, selectedDay, selectedHour);
+          return f;
+        })
+        .filter(f => {
+          const matchesSearch = f.properties.name.toLowerCase().includes(searchTerm);
+          const matchesScore = f.properties._simScore >= minScore;
+          return matchesSearch && matchesScore;
+        });
+
+      // Sıralama
+      if (sortBy === 'score_desc') {
+        filtered.sort((a, b) => b.properties._simScore - a.properties._simScore);
+      } else if (sortBy === 'score_asc') {
+        filtered.sort((a, b) => a.properties._simScore - b.properties._simScore);
+      } else if (sortBy === 'name_asc') {
+        filtered.sort((a, b) => a.properties.name.localeCompare(b.properties.name, 'tr'));
+      } else if (sortBy === 'name_desc') {
+        filtered.sort((a, b) => b.properties.name.localeCompare(a.properties.name, 'tr'));
+      }
+
+      // Listeyi render et
+      const listHTML = filtered.slice(0, 50).map(f => `
+        <div class="location-card" onclick='zoomToStreet(${JSON.stringify(f.properties.name)})'>
+          <div class="card-header">
+            <div class="card-name">${f.properties.name}</div>
+            <div class="card-score">${Math.round(f.properties._simScore)}</div>
+          </div>
+          <div class="card-meta">
+            <div class="meta-item">
+              <i data-lucide="map-pin" size="12"></i>
+              ${f.properties.poi_count || 0} POI
+            </div>
+            <div class="meta-item">
+              <i data-lucide="ruler" size="12"></i>
+              ${Math.round(f.properties.length_m || 0)}m
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('streetList').innerHTML = listHTML || '<div class="empty-state">Sonuç bulunamadı</div>';
+      lucide.createIcons();
+    }
+
+    // Zoom to Street
+    function zoomToStreet(streetName) {
+      const feature = mergedStreets.find(f => f.properties.name === streetName);
+      if (feature) {
+        showDetail(feature.properties);
+        if (feature.geometry.type === 'LineString') {
+          const bounds = L.geoJSON(feature).getBounds();
+          map.fitBounds(bounds, { padding: [50, 50] });
+        }
+      }
+    }
+
+    // Show Detail
+    function showDetail(props) {
+      const panel = document.getElementById('detailPanel');
+      panel.classList.add('active');
+
+      const score = Math.round(props._simScore || 0);
+
+      // POI breakdown
+      const poiFields = Object.keys(props).filter(k => k.startsWith('poi_') && !['poi_count', 'poi_total'].includes(k));
+      const poiHTML = poiFields
+        .filter(k => props[k] > 0)
+        .map(k => {
+          const label = k.replace('poi_', '').charAt(0).toUpperCase() + k.replace('poi_', '').slice(1);
+          return `
+            <div class="poi-item">
+              <div class="poi-label">
+                <i data-lucide="map-pin" size="14"></i>
+                ${label}
+              </div>
+              <div class="poi-value">${Math.round(props[k])}</div>
+            </div>
+          `;
+        }).join('') || '<div class="empty-state">POI verisi yok</div>';
+
+      panel.innerHTML = `
+        <div class="detail-header">
+          <div class="detail-name">${props.name}</div>
+          <div class="detail-score-bar">
+            <div class="detail-score-fill" style="width: ${score}%"></div>
+          </div>
+          <div style="text-align: right; margin-top: 0.5rem; font-size: 1.5rem; font-weight: 700; color: #6366f1;">
+            ${score}/100
+          </div>
+        </div>
+        <div class="poi-breakdown">
+          <div class="section-title" style="font-size: 0.8rem; margin-bottom: 0.75rem;">
+            <i data-lucide="layers"></i>
+            POI Detayı
+          </div>
+          ${poiHTML}
+        </div>
+        <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(100, 116, 139, 0.2);">
+          <div class="poi-item">
+            <div class="poi-label">
+              <i data-lucide="ruler" size="14"></i>
+              Uzunluk
+            </div>
+            <div class="poi-value">${Math.round(props.length_m || 0)}m</div>
+          </div>
+          <div class="poi-item">
+            <div class="poi-label">
+              <i data-lucide="gauge" size="14"></i>
+              Baz Puan
+            </div>
+            <div class="poi-value">${Math.round(props.base_score || 0)}</div>
+          </div>
+        </div>
+      `;
+
+      lucide.createIcons();
+    }
+
+    // Initial Load
+    setTimeout(() => {
+      if (typeof cankayaData !== 'undefined') {
+        updateDashboard();
+      } else {
+        console.error('Data not loaded! Make sure data.js exists.');
+      }
+    }, 500);
+  </script>
+</body>
+
+</html>
